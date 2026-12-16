@@ -168,7 +168,7 @@ export function tier(f, t, out) {
   // LED ribbon on the front face
   if (T.ribbon) {
     const a = row(T.d0 - 0.26, T.h0 - T.drop + 0.15), b = row(T.d0 - 0.26, T.h0 - T.drop + 0.15 + T.ribbon.height);
-    const u = uAlong.map((s) => (f.flipped ? -s : s) / (T.ribbon.height * 32)); // the canvas is 32:1; keep the text reading left to right from the field
+    const u = uAlong.map((s) => (f.flipped ? -s : s) / T.ribbon.height); // in ribbon heights; signed so the text reads left to right from the field
     R.push({ a, b, u, text: T.ribbon.text });
   }
   // roof canopy with a light strip along its lip
@@ -245,6 +245,15 @@ function aisle(f, i, T, out, edge) {
   void tan;
 }
 
+/* ---------- a free-standing LED band along a curve (pitch-side boards) ---------- */
+export function band(f, out, { d = 0, y0 = 0, height = 0.9, text }) {
+  const ids = f.closed ? [...Array(f.N).keys(), 0] : [...Array(f.N).keys()];
+  const a = ids.map((i) => at(f, i, d, y0)), b = ids.map((i) => at(f, i, d, y0 + height));
+  const s = lengths(a);
+  out.ribbons.push({ a, b, u: s.map((x) => (f.flipped ? -x : x) / height), text });
+  out.concrete.strip(ids.map((i) => at(f, i, d + 0.15, 0)), ids.map((i) => at(f, i, d + 0.15, y0 + height)));
+}
+
 /* ---------- a flat block of seats on the floor (concert floor, cinema) ---------- */
 export function block(out, { code, zone, price, origin, yaw = 0, rows, cols, pitch = 0.92, step = 0.52, rise = 0, gapEvery = 0, rowName }) {
   const sec = { code, zone, tier: zone, seats: [], rows, price };
@@ -301,23 +310,27 @@ export function realise(out, M, group) {
 }
 
 /* ---------- LED ribbons: one scrolling canvas shared by every fascia ---------- */
-export function ribbonTexture(text, { fg = '#f2b45a', bg = '#07080a', font = '800 92px Archivo, sans-serif', w = 4096 } = {}) {
-  const c = document.createElement('canvas'); c.width = w; c.height = 128;
-  const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, 128);
+export function ribbonTexture(text, { fg = '#f2b45a', bg = '#07080a', font = '800 92px Archivo, sans-serif' } = {}) {
+  // the canvas is a whole number of text repeats wide, so the band tiles without a seam
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  g.font = font; const unit = Math.ceil(g.measureText(text).width + 120);
+  c.width = unit * Math.max(1, Math.round(4096 / unit)); c.height = 128;
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, 128);
   g.font = font; g.textBaseline = 'middle'; g.fillStyle = fg;
-  let x = 40; while (x < w) { g.fillText(text, x, 68); x += g.measureText(text).width + 120; }
+  for (let x = 60; x < c.width; x += unit) g.fillText(text, x, 68);
   // LED pitch: dark grid lines across the letters
   g.fillStyle = 'rgba(0,0,0,0.35)';
-  for (let i = 0; i < w; i += 6) g.fillRect(i, 0, 1.5, 128);
-  for (let j = 0; j < 128; j += 6) g.fillRect(0, j, w, 1.5);
+  for (let i = 0; i < c.width; i += 6) g.fillRect(i, 0, 1.5, 128);
+  for (let j = 0; j < 128; j += 6) g.fillRect(0, j, c.width, 1.5);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
+  t.userData.aspect = c.width / 128;
   return t;
 }
 export function ribbons(out, group, texFor) {
   const list = [];
   out.ribbons.forEach((rb) => {
-    const b = new Builder(); b.strip(rb.a, rb.b, rb.u, true);
     const tex = texFor(rb.text);
+    const b = new Builder(); b.strip(rb.a, rb.b, rb.u.map((u) => u / tex.userData.aspect), true);
     const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: 0xffffff, side: THREE.DoubleSide });
     mat.color.setScalar(1.6);
     const mesh = new THREE.Mesh(b.geometry(), mat); group.add(mesh); list.push(tex);

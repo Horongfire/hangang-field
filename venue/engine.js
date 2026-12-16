@@ -156,14 +156,17 @@ export function venue(cfg) {
   /* ---------- colours ---------- */
   const C = { base: new THREE.Color(cfg.seatColor), free: new THREE.Color(cfg.accent), taken: new THREE.Color(cfg.takenColor ?? '#2b2e34'), pick: new THREE.Color(cfg.accent).lerp(new THREE.Color('#ffffff'), 0.55) };
   const dim = C.base.clone().multiplyScalar(0.4), lift = C.base.clone().lerp(new THREE.Color('#ffffff'), 0.35);
+  // a venue can tint some seats (a name spelled in the stand); dimmed and lifted versions follow the tint
+  seats.forEach((s) => { const t = cfg.tint?.(s); if (t) s.base = new THREE.Color(t); });
+  const white = new THREE.Color('#ffffff');
   function paint() {
     seats.forEach((s, i) => {
-      let c = C.base;
-      if (s === chosen) c = C.pick;
-      else if (focus && s.section === focus) c = s.free ? C.free : C.taken;
-      else if (focus) c = dim;
-      else if (hovered && s.section === hovered) c = lift;
-      colors[i].copy(c);
+      const c = colors[i];
+      if (s === chosen) c.copy(C.pick);
+      else if (focus && s.section === focus) c.copy(s.free ? C.free : C.taken);
+      else if (focus) { if (s.base) c.copy(s.base).multiplyScalar(0.4); else c.copy(dim); }
+      else if (hovered && s.section === hovered) { if (s.base) c.copy(s.base).lerp(white, 0.35); else c.copy(lift); }
+      else c.copy(s.base || C.base);
     });
     Object.values(kinds).forEach((K) => {
       K.list.forEach((i, k) => K.simple.setColorAt(k, colors[i]));
@@ -340,9 +343,9 @@ export function venue(cfg) {
     tip.hidden = true;
     const freeAll = seats.filter((s) => s.free).length;
     if (mode === 'overview') {
-      title.textContent = cfg.overviewTitle ?? 'Choose a section';
-      sub.innerHTML = `${sections.length} sections, ${freeAll.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} seats free.`;
-      hint.textContent = coarse ? 'Drag to turn, pinch to zoom, tap a section.' : 'Drag to turn, right-drag to pan, scroll to zoom. Click a section.';
+      title.textContent = `Choose a ${(cfg.sectionWord ?? 'Section').toLowerCase()}`;
+      sub.innerHTML = `${sections.length} ${(cfg.sectionWord ?? 'Section').toLowerCase()}s, ${freeAll.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} seats free.`;
+      hint.textContent = coarse ? `Drag to turn, pinch to zoom, tap a ${(cfg.sectionWord ?? 'Section').toLowerCase()}.` : `Drag to turn, right-drag to pan, scroll to zoom. Click a ${(cfg.sectionWord ?? 'Section').toLowerCase()}.`;
     } else if (mode === 'section') {
       const s = focus;
       title.textContent = `${cfg.sectionWord ?? 'Section'} ${s.code}`;
