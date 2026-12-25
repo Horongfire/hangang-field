@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Mono:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/aerial.webp" media="(min-width: 60rem)" fetchpriority="high">
 <link rel="stylesheet" href="style.css">
 <script>document.documentElement.classList.add('js')</script>
 <script type="importmap">
@@ -17,26 +18,33 @@
 </head>
 <body>
 <canvas id="venue" tabindex="0" aria-label="3D model of Hangang Field. Drag to turn it and click a section."></canvas>
+<picture id="poster"><source media="(min-width: 60rem)" srcset="assets/aerial.webp"><img src="assets/aerial-m.webp" alt="Hangang Field from the air just after sunset, full, with the field lit"></picture>
+<canvas id="shot" data-on="no" aria-hidden="true"></canvas>
+<canvas id="marks" aria-hidden="true"></canvas>
 
 <header class="bar">
   <h1 class="brand">Hangang <span>Field</span></h1>
   <p class="event">Otters vs Harbor, Fri Apr 9, 6:30 pm</p>
+  <ol class="steps" id="steps"><li data-at="now">Pick a section</li><li data-at="next">Pick your seat</li><li data-at="next">Pay</li></ol>
   <button type="button" class="btn btn-quiet" id="btnHome">Whole park</button>
 </header>
+
+<div class="prices"><h2>Price per ticket, from</h2><ul id="legend"></ul></div>
 
 <p class="hint" id="hint" aria-live="polite">Drag to turn the park. Click a section.</p>
 
 <div class="hud" id="hud" data-mode="overview">
+  <p class="hud-big" id="hudBig" aria-hidden="true"></p>
   <div class="hud-copy">
     <h2 class="hud-title" id="hudTitle">Choose a section</h2>
-    <p class="hud-sub" id="hudSub">Every seat in the park, in 3D, before you pay.</p>
+    <p class="hud-sub" id="hudSub">See the field from your seat before you pay.</p>
   </div>
   <div class="hud-actions" id="hudActions"></div>
 </div>
 
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <p class="toast" id="toast" role="status" aria-live="polite"></p>
-<p class="credit">Hangang Field, both teams and every price are fictional. A concept by <a href="https://perigee-one.vercel.app">Perigee</a>.</p>
+<p class="credit">Hangang Field, both teams and every price are fictional, and the photos are AI-generated. A concept by <a href="https://perigeeweb.com">Perigee</a>.</p>
 
 <dialog class="book" id="book" data-step="review" aria-labelledby="bkHead">
   <div class="book-step step-review">

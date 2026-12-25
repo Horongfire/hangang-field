@@ -74,6 +74,8 @@ export function venue(cfg) {
   const R = cfg.radius ?? 140;
   Object.assign(key.shadow.camera, { left: -R, right: R, top: R, bottom: -R, near: 10, far: 600 });
   key.shadow.mapSize.setScalar(lite ? 2048 : 4096); key.shadow.bias = -0.0003; key.shadow.normalBias = 0.05;
+  // nothing that casts a shadow moves: draw the shadows only when the seats near the camera change
+  key.shadow.autoUpdate = false; key.shadow.needsUpdate = true;
   scene.add(key, key.target);
 
   /* ---------- materials ---------- */
@@ -169,10 +171,13 @@ export function venue(cfg) {
   let mode = 'overview', focus = null, chosen = null, flight = null, hovered = null, hoverSeat = null;
   // portrait screens step back so the whole venue still fits
   const ovFar = cfg.overview.pos.clone().sub(cfg.overview.target);
-  const ov = { target: cfg.overview.target.clone(), get pos() { const a = camera.aspect; return this.target.clone().addScaledVector(ovFar, a < 1 ? 1 + (1 - a) * 0.85 : 1); } };
+  const ov = { target: cfg.overview.target.clone(), get pos() { const a = camera.aspect; return this.target.clone().addScaledVector(ovFar, a < 1 ? 1 + (1 - a) * (cfg.stepBack ?? 0.85) : 1); } };
 
   function setOrbit(target, min, max) {
-    orbit.target.copy(target); orbit.minDistance = min; orbit.maxDistance = max; orbit.enabled = true; orbit.update();
+    // the whole venue can have its own limits: { min, max, high, low, pan }, angles from straight above
+    const lim = mode === 'overview' ? cfg.around : null;
+    Object.assign(orbit, { minDistance: lim?.min ?? min, maxDistance: lim?.max ?? max, minPolarAngle: lim?.high ?? 0, maxPolarAngle: lim?.low ?? cfg.maxPolar ?? 1.48, enablePan: lim?.pan ?? true, rotateSpeed: lim?.turn ?? 0.7, zoomToCursor: lim ? false : true });
+    orbit.target.copy(target); orbit.enabled = true; orbit.update();
   }
   camera.position.copy(ov.pos); setOrbit(ov.target, 12, cfg.maxDistance ?? 460);
 
@@ -186,7 +191,7 @@ export function venue(cfg) {
     seats.forEach((s, i) => {
       const c = colors[i];
       if (s === chosen) c.copy(C.pick);
-      else if (focus && s.section === focus) c.copy(s.free ? C.free : C.taken);
+      else if (focus && s.section === focus) c.copy(s.free ? (cfg.freeTint?.(s) || C.free) : C.taken);
       else if (focus) { if (s.base) c.copy(s.base).multiplyScalar(0.4); else c.copy(dim); }
       else if (hovered && s.section === hovered) { if (s.base) c.copy(s.base).lerp(white, 0.35); else c.copy(lift); }
       else c.copy(s.base || C.base);
@@ -198,7 +203,7 @@ export function venue(cfg) {
     });
   }
   // swap the detailed seat in wherever the camera is close
-  let lastNear = 0;
+  let lastNear = 0, nearSig = '';
   function refreshNear(force) {
     const now = performance.now(); if (!force && now - lastNear < 280) return; lastNear = now;
     const cam = camera.position;
@@ -218,6 +223,8 @@ export function venue(cfg) {
       K.simple.instanceMatrix.needsUpdate = true; K.shell.instanceMatrix.needsUpdate = true; K.frame.instanceMatrix.needsUpdate = true;
       if (K.shell.instanceColor) K.shell.instanceColor.needsUpdate = true;
     });
+    const sig = Object.values(kinds).map((K) => `${K.near.length}:${K.near[0]}:${K.near[K.near.length - 1]}`).join();
+    if (sig !== nearSig) { nearSig = sig; key.shadow.needsUpdate = true; }
   }
 
   /* ---------- flights ---------- */
@@ -379,6 +386,7 @@ export function venue(cfg) {
   }
   function setHover(sec) {
     if (sec === hovered) return;
+    cfg.onHover?.(sec);
     if (hovered) hits[hovered.index].material = hitMat;
     hovered = sec;
     if (sec) {
@@ -440,6 +448,8 @@ export function venue(cfg) {
       hint.textContent = mode === 'seat' ? (coarse ? `Drag to look around, tap another ${free} seat to move.` : `Drag to look around, click another ${free} seat to move. Scroll out or press Esc for the whole ${word}.`) : 'Drag to turn around your seat. Esc goes back.';
     }
     hudEl.dataset.mode = mode; document.body.dataset.mode = mode;
+    // a page can dress each mode in its own way (photos over the canvas, a seat card, other words)
+    cfg.onMode?.({ mode, section: focus, seat: chosen, hint, actions: acts, button, goUp });
   }
   let flashT;
   function flash(text) { const t = $('toast'); t.textContent = text; t.classList.add('show'); clearTimeout(flashT); flashT = setTimeout(() => t.classList.remove('show'), 2600); }
@@ -474,7 +484,7 @@ export function venue(cfg) {
   function frame(now) {
     // ask for the next frame first: one bad frame must never stop the venue
     requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    const ms = now - last, dt = Math.min(ms / 1000, 0.05); last = now;
     if (flight) {
       flight.t += dt / flight.dur;
       const k = ease(Math.min(flight.t, 1));
@@ -487,7 +497,7 @@ export function venue(cfg) {
       camera.position.copy(look.eye); camera.lookAt(aim.copy(look.eye).add(lookDir()));
     } else { orbit.update(); aim.copy(orbit.target); }
     // a wider lens on portrait screens; the seat view keeps whatever zoom the wheel set
-    const base = camera.aspect < 1 ? 56 : 42, lens = mode === 'seat' && cfg.seatLens ? Math.max(cfg.seatLens, base) : base; // cabins want a wider seat lens
+    const base = (mode === 'overview' && cfg.overLens?.(camera.aspect)) || (camera.aspect < 1 ? 56 : 42), lens = mode === 'seat' && cfg.seatLens ? Math.max(cfg.seatLens, base) : base; // cabins want a wider seat lens
     if ((mode !== 'seat' || flight) && camera.fov !== lens) { camera.fov += (lens - camera.fov) * 0.15; if (Math.abs(camera.fov - lens) < 0.05) camera.fov = lens; camera.updateProjectionMatrix(); }
     // keep the free orbit near the venue
     if (mode === 'overview' && !flight) { const t = orbit.target; const r = Math.hypot(t.x - ov.target.x, t.z - ov.target.z), lim = R * 0.9; if (r > lim) { const s = lim / r; t.x = ov.target.x + (t.x - ov.target.x) * s; t.z = ov.target.z + (t.z - ov.target.z) * s; } t.y = THREE.MathUtils.clamp(t.y, 0, 40); }
@@ -513,9 +523,24 @@ export function venue(cfg) {
     ticks.forEach((fn) => fn(dt, now, { mode, camera }));
     hoverFrame();
     refreshNear();
-    composer.render(dt);
+    // nothing to draw while a photo covers the whole canvas
+    if (!cfg.covered?.()) { composer.render(dt); pace(ms); }
+    cfg.over?.({ camera, now, dt }); // a page's own picture, drawn over with the same camera
   }
 
+  // slower machines trade a little sharpness, then the contact shadows, for a steady picture
+  let ratio = renderer.getPixelRatio(), slow = 0;
+  function pace(ms) {
+    if (ms > 250) return;
+    slow = ms > 21 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (slow < 18) return;
+    slow = 0;
+    if (ratio > 1) ratio = Math.max(1, ratio * 0.8);
+    else if (gtao?.enabled) { gtao.enabled = false; return; }
+    else if (ratio > 0.65) ratio *= 0.85;
+    else return;
+    renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio);
+  }
   function resize() {
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
@@ -526,5 +551,5 @@ export function venue(cfg) {
   new ResizeObserver(() => document.documentElement.style.setProperty('--hud-h', `${hudEl.offsetHeight + parseFloat(getComputedStyle(hudEl).bottom)}px`)).observe(hudEl);
   paint(); refreshNear(true); hud();
   requestAnimationFrame((t) => { last = t; document.body.classList.add('ready'); frame(t); });
-  return { scene, camera, sections, seats, toSection, toOverview, toSeat, get mode() { return mode; } };
+  return { scene, camera, sections, seats, toSection, toOverview, toSeat, get mode() { return mode; }, get flying() { return !!flight; }, orbit, renderer };
 }

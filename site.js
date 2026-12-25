@@ -1,7 +1,9 @@
-/* Hangang Field: a ballpark on the Han river. Home plate at the origin,
-   centre field toward +z, right field toward -x. */
+/* Hangang Field: a ballpark on the Han river. Home plate at the origin, centre
+   field toward +z, right field toward -x. The page opens on aerial photographs shot
+   from this model's own cameras and laid back onto it, so the photo itself turns. */
 import * as THREE from 'three';
-import { venue } from './venue/engine.js';
+import { photoPage, stood } from './venue/page.js';
+import { sweep, cap, outline } from './venue/shell.js';
 
 const V2 = THREE.Vector2, V3 = THREE.Vector3;
 const S = Math.SQRT1_2;
@@ -9,11 +11,23 @@ const U1 = new V2(-S, S), U3 = new V2(S, S);      // first- and third-base lines
 const N1 = new V2(-S, -S), N3 = new V2(S, -S);    // foul side of each line
 const fenceR = (a) => 98 + 24 * Math.cos(2 * a);   // 98 m down the lines, 122 m to centre
 const MOUND = new V2(0, 18.44);
+const LOWER = { d0: 0, rows: 26, tread: 0.85, rise: 0.42, h0: 1.3, drop: 1.3, wall: 2.6 };
+const UPPER = { d0: 27.2, rows: 18, tread: 0.92, rise: 0.6, h0: 19.8, drop: 4.2, wall: 2.8, from: 0.137, to: 0.863, roof: { depth: 6.5, rise: 2.2 } };
+const out01 = (a) => { const k = Math.min(Math.max((Math.abs(a - 0.5) - 0.02) / 0.14, 0), 1); return k * k * (3 - 2 * k); }; // 0 behind home, 1 along the sides
+UPPER.edge = () => 0; UPPER.foot = (a) => -1 + 4.6 * out01(a); // the outer wall leans as in the photographs
+const BLEACH = { d0: 0.6, rows: 16, tread: 0.82, rise: 0.5, h0: 3.6, drop: 3.6, wall: 5.4, back: 6.4 };
+const SHELL = []; // what the photographs are laid on
+/* a stand: its shell for the photographs, and in the model its outer wall and closed ends */
+function dress(ctx, f, t) {
+  const o = outline(t), a = t.from ?? 0, b = t.to ?? 1;
+  SHELL.push(...o.faces.map((p) => sweep(f, p, a, b)), cap(f, a, o.end), cap(f, b, o.end));
+  for (const g of [cap(f, a, o.end), cap(f, b, o.end), ...(o.wall ? [sweep(f, o.wall, a, b)] : [])]) { const m = new THREE.Mesh(g, ctx.M.concrete); m.castShadow = m.receiveShadow = true; ctx.group.add(m); }
+}
 
 function zone(x, deck) { // x: 0 at the right-field pole, 1 at the left-field pole
   const c = Math.abs(x - 0.5);
   if (c < 0.11) return { zone: deck ? 'Upper deck behind home' : 'Behind home plate', price: deck ? 34 : 68 };
-  if (c < 0.27) return { zone: `${deck ? 'Upper deck, ' : ''}${x < 0.5 ? 'first-base' : 'third-base'} side`, price: deck ? 26 : 48 };
+  if (c < 0.27) return { zone: `${deck ? 'Upper deck, f' : 'F'}irst-base side`.replace(...(x < 0.5 ? ['', ''] : deck ? ['first', 'third'] : ['First', 'Third'])), price: deck ? 26 : 48 };
   return { zone: `${x < 0.5 ? 'Right' : 'Left'}-field line`, price: 30 };
 }
 function specs(n, first, from, to, deck) {
@@ -126,7 +140,7 @@ function build(ctx) {
   const fine = fieldTexture(renderer, 2048, -36, -14, 72, 9);
   const infield = new THREE.Mesh(new THREE.PlaneGeometry(72, 72).rotateX(-Math.PI / 2).translate(0, 0.015, 22), new THREE.MeshStandardMaterial({ map: fine, roughness: 0.9 }));
   infield.receiveShadow = true; group.add(infield);
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(1600, 64).rotateX(-Math.PI / 2).translate(0, -0.05, 0), new THREE.MeshStandardMaterial({ color: '#0c0e11', roughness: 0.95 }));
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(1600, 64).rotateX(-Math.PI / 2).translate(0, -0.05, 0), new THREE.MeshStandardMaterial({ color: '#3a3336', roughness: 0.95 }));
   plaza.receiveShadow = true; group.add(plaza);
   const mound = new THREE.Mesh(new THREE.SphereGeometry(2.74, 32, 8, 0, Math.PI * 2, 0, 0.32).scale(1, 0.55, 1).translate(0, -2.45, 18.44), new THREE.MeshStandardMaterial({ color: '#9f6c46', roughness: 0.95 }));
   mound.receiveShadow = true; group.add(mound);
@@ -139,12 +153,15 @@ function build(ctx) {
   line(U3, N3, 0, 100);
   const stand = P.frame(raw, { center: new V2(0, 40) });
   const fascia = 'LOWER DECK FROM $30      HANGANG OTTERS VS INCHEON HARBOR      TONIGHT 6:30 PM      UPPER DECK FROM $22      ';
-  P.tier(stand, { name: 'Lower deck', d0: 0, rows: 26, tread: 0.85, rise: 0.42, h0: 1.3, drop: 1.3, wall: 2.6, sections: specs(26, 101, 0, 1, false), ribbon: { height: 0.85, text: fascia } }, out);
-  P.tier(stand, { name: 'Upper deck', d0: 27.2, rows: 18, tread: 0.92, rise: 0.6, h0: 19.8, drop: 4.2, wall: 2.8, from: 0.2, to: 0.8, sections: specs(14, 201, 0.2, 0.8, true), ribbon: { height: 1.3, text: fascia }, roof: { depth: 6.5, rise: 2.2 } }, out);
+  P.tier(stand, { name: 'Lower deck', ...LOWER, sections: specs(26, 101, 0, 1, false), ribbon: { height: 0.85, text: fascia } }, out);
+  P.tier(stand, { name: 'Upper deck', ...UPPER, sections: specs(16, 201, UPPER.from, UPPER.to, true), ribbon: { height: 1.3, text: fascia } }, out);
+  dress(ctx, stand, LOWER); dress(ctx, stand, UPPER);
+  SHELL.push(sweep(stand, [[22.4, 13.4], [27, 13.4]], UPPER.from, UPPER.to)); // the walkway between the decks
 
   /* outfield wall and bleachers */
   const fencePts = [];
   for (let i = 0; i <= 90; i++) { const a = -Math.PI / 4 + (i / 90) * (Math.PI / 2), r = fenceR(a); fencePts.push(new V3(Math.sin(a) * r, 0, Math.cos(a) * r)); }
+  SHELL.push(sweep(P.frame(fencePts.map((p) => new V2(p.x, p.z)), { center: new V2(0, 0) }), [[0, 0], [0, 3], [0.4, 3], [0.4, 0]]));
   const fl = [0]; for (let i = 1; i < fencePts.length; i++) fl.push(fl[i - 1] + fencePts[i].distanceTo(fencePts[i - 1]));
   const fc = document.createElement('canvas'); fc.width = 4096; fc.height = 128; const fg = fc.getContext('2d');
   fg.fillStyle = '#17301f'; fg.fillRect(0, 0, 4096, 128); fg.fillStyle = '#e8c24a'; fg.fillRect(0, 0, 4096, 9);
@@ -165,30 +182,28 @@ function build(ctx) {
   }
   const bleach = (a0, a1, first, side) => {
     const pts = []; for (let i = 0; i <= 30; i++) { const a = a0 + ((a1 - a0) * i) / 30, r = fenceR(a) + 1.2; pts.push(new V2(Math.sin(a) * r, Math.cos(a) * r)); }
-    const f = P.frame(pts, { center: new V2(0, 0) });
-    P.tier(f, { name: `${side} bleachers`, d0: 0.6, rows: 16, tread: 0.82, rise: 0.5, h0: 3.6, drop: 3.6, wall: 2.2, zone: `${side}-field bleachers`, price: 18, sections: Array.from({ length: 5 }, (_, k) => ({ code: String(first + k), zone: `${side}-field bleachers`, price: 18 })), ribbon: { height: 0.6, text: 'BLEACHERS FROM $18      HANGANG FIELD      ' } }, out);
+    const f = P.frame(pts, { center: new V2(0, 0) }), out1 = new V2(Math.sign(a0 + a1) * 0.98, 0.2), flip = Math.abs(a0) > Math.abs(a1);
+    f.n.forEach((n, i) => { const u = flip ? 1 - i / (f.N - 1) : i / (f.N - 1), k = Math.max(0, (u - 0.3) / 0.7); n.lerp(out1, k * k * (3 - 2 * k)).normalize(); }); // the pole end is cut square to the street
+    P.tier(f, { name: `${side} bleachers`, ...BLEACH, zone: `${side}-field bleachers`, price: 18, sections: Array.from({ length: 5 }, (_, k) => ({ code: String(first + k), zone: `${side}-field bleachers`, price: 18 })), ribbon: { height: 0.6, text: 'BLEACHERS FROM $18      HANGANG FIELD      ' } }, out);
+    dress(ctx, f, BLEACH);
   };
   bleach(-Math.PI / 4 + 0.02, -0.17, 161, 'Right');
   bleach(0.17, Math.PI / 4 - 0.02, 151, 'Left');
   const eye = new THREE.Mesh(new THREE.BoxGeometry(34, 9, 1), new THREE.MeshStandardMaterial({ color: '#0f1c14', roughness: 0.95 }));
   eye.position.set(0, 4.5, 124.5); eye.receiveShadow = true; group.add(eye);
   scoreboard(ctx);
+  SHELL.push(new THREE.BoxGeometry(34, 9, 1).translate(0, 4.5, 124.5), new THREE.BoxGeometry(42, 17, 0.7).translate(0, 24, 142));
 
   /* dugouts */
   for (const [u, n] of [[U1, N1], [U3, N3]]) {
     const c = new V3(u.x * 22 + n.x * 15.2, 0.2, u.y * 22 + n.y * 15.2);
-    const d = new THREE.Mesh(new THREE.BoxGeometry(16, 1.6, 3.2), M.roof); d.position.copy(c); d.lookAt(c.x + n.x, 0.2, c.z + n.y); d.rotateY(Math.PI / 2); d.position.y = 0.4; group.add(d);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(16, 1.6, 3.2), M.roof); d.position.copy(c); d.lookAt(c.x + n.x, 0.2, c.z + n.y); d.rotateY(Math.PI / 2); d.position.y = 0.4; group.add(d); d.updateMatrix(); SHELL.push(d.geometry.clone().applyMatrix4(d.matrix));
   }
-
-  /* light towers */
-  const toward = new V3(0, 0, 45);
-  for (const [u, n, s, o] of [[U1, N1, 40, 64], [U1, N1, 92, 52], [U3, N3, 40, 64], [U3, N3, 92, 52]]) P.lightTower(group, M, new V3(u.x * s + n.x * o, 0, u.y * s + n.y * o), toward, { height: 56 });
-  for (const a of [-0.55, 0.55]) P.lightTower(group, M, new V3(Math.sin(a) * 150, 0, Math.cos(a) * 150), toward, { height: 48 });
 
   /* the river and the city across it */
   const river = new THREE.Mesh(new THREE.PlaneGeometry(4000, 420).rotateX(-Math.PI / 2).translate(0, 0.02, 520), new THREE.MeshStandardMaterial({ color: '#03060b', roughness: 0.12, metalness: 0.9 }));
   group.add(river);
-  P.city(group, { inner: 240, outer: 1300, count: lite ? 700 : 1300, avoid: (x, z) => z > 290 && z < 750 });
+  P.city(group, { fog: '#5c4058', inner: 240, outer: 1300, count: lite ? 700 : 1300, avoid: (x, z) => z > 290 && z < 750 });
   const lamps = [];
   for (const bx of [-520, 380]) {
     const deck = new THREE.Mesh(new THREE.BoxGeometry(22, 2, 460), ctx.M.roof); deck.position.set(bx, 9, 520); group.add(deck);
@@ -199,15 +214,42 @@ function build(ctx) {
   group.add(lampMesh);
 }
 
+// the photographs from the seats: where each was taken
+const VIEWS = {
+  lowhome: { deck: 'l', at: [3.2, 7, -28.3], cy: 0.56 }, lowbase: { deck: 'l', at: [35.2, 4.2, 2], cx: 0.52, cy: 0.52 }, lowline: { deck: 'l', at: [77.8, 5.1, 42.3], cx: 0.5, cy: 0.55 },
+  uphome: { deck: 'u', at: [6.1, 24.6, -51.7], cy: 0.52 }, upbase: { deck: 'u', at: [67.1, 25.8, -9.2], cx: 0.56, cy: 0.52 }, bleach: { deck: 'o', at: [50.2, 11.1, 119.7], cy: 0.55 },
+};
+
 await Promise.all(['800 92px Archivo', '600 56px "IBM Plex Mono"', '700 64px Archivo'].map((f) => document.fonts.load(f))).catch(() => {});
-window.venueDemo = venue({
-  build,
-  sky: '#05070b', fog: 0.0011,
-  accent: '#f2b45a', seatColor: '#2652ad', takenColor: '#2a2d33', concrete: '#8e9298', roofColor: '#3a4049',
-  keyPos: new V3(-70, 170, -90), key: 2.8, hemi: 0.7, env: 0.38,
-  radius: 165, maxDistance: 520,
-  overview: { pos: new V3(40, 230, -160), target: new V3(0, 0, 42) },
-  focus: new V3(0, 0.6, 21),
-  near: 80, far: 300,
-  code: 'HF',
+const C0 = new V3(0, 0, 40.7);
+photoPage({
+  kit: {
+    build,
+    sky: '#5c4058', fog: 0.0011, hemiSky: '#d8b4c4',
+    accent: '#f2b45a', seatColor: '#2652ad', takenColor: '#2a2d33', concrete: '#8e9298', roofColor: '#3a4049',
+    keyPos: new V3(-70, 170, -90), key: 2.8, hemi: 0.7, env: 0.38,
+    radius: 165, maxDistance: 520, near: 80, far: 300,
+    focus: new V3(0, 0.6, 21), freeWord: 'Coloured', code: 'HF',
+  },
+  shell: () => [new THREE.PlaneGeometry(2400, 2400).rotateX(-Math.PI / 2), ...SHELL],
+  extra: () => [-1, 1].map((s) => { const r = 98.6 * S, m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 26, 10).translate(s * r, 13, r), new THREE.MeshBasicMaterial({ color: '#eebb2e' })); return m; }),
+  // inside: the field itself, as a test on the spot vW
+  look: { inside: 'max(dot(vW.xz, vec2(-.7071)), dot(vW.xz, vec2(.7071, -.7071))) < 17.6 && length(vW.xz) < 99.5 + 24. * cos(2. * atan(vW.x, vW.z))', ground: '#6d625f', wall: '#8d857f', far: '#40313c', center: [0, 41], fade: [380, 800], blink: 0.35 },
+  // the aerial photos: where each camera stood, all looking at the same point
+  photos: [
+    { name: 'aerial', ...stood(C0, -90, 41.3, 213) },
+    { name: 'aerial-1', ...stood(C0, -60, 41.3, 213), mirror: true },
+    { name: 'aerial-2', ...stood(C0, -30, 41.3, 213), mirror: true },
+    { name: 'aerial-3', ...stood(C0, 30, 41.3, 213), mirror: true },
+    { name: 'aerial-4', ...stood(C0, 60, 41.3, 213), mirror: true },
+  ],
+  tiers: [
+    ['h', 'Behind home plate', '#ff5d52'], ['b', 'Lower, base side', '#ff9b3d'], ['l', 'Lower, field line', '#ffd257'],
+    ['uh', 'Upper, behind home', '#d873ff'], ['u', 'Upper, base side', '#3fc6ff'], ['o', 'Bleachers', '#42e0ad'],
+  ],
+  tierOf: ({ zone: z }) => (/bleach/.test(z) ? 'o' : /line/.test(z) ? 'l' : /home/.test(z) ? (/Upper/.test(z) ? 'uh' : 'h') : /Upper/.test(z) ? 'u' : 'b'),
+  deckOf: (s) => (/bleach/.test(s.section.zone) ? 'o' : /Upper/.test(s.section.zone) ? 'u' : 'l'),
+  views: VIEWS,
+  words: { place: 'park', part: 'section', view: 'Your view of the field.' },
+  crowd: { cloth: ['#e9e6df', '#d8d4c8', '#1f3f86', '#2a55ad', '#22304a', '#f0c070', '#8c2f2b', '#54606e', '#c9ccd2', '#30343c'] },
 });

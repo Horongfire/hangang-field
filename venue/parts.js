@@ -164,7 +164,8 @@ export function tier(f, t, out) {
   const ids = full ? [...Array(f.N).keys(), 0] : indexRange(f, i0, i1);
   const dEnd = T.d0 + T.rows * T.tread, hEnd = T.h0 + T.rows * T.rise;
   const B = out.concrete, L = out.lines, R = out.ribbons;
-  const row = (d, y) => ids.map((i) => at(f, i, d, y));
+  const row = (d, y) => ids.map((i) => at(f, i, typeof d === 'function' ? d(i / (f.N - 1)) : d, y));
+  const rim = T.edge ? (a) => dEnd + 0.4 + T.edge(a) : dEnd + 0.4; // the roof's outer edge can move along the curve
   const uAlong = lengths(row(T.d0, 0));
   // treads and risers
   for (let r = 0; r < T.rows; r++) {
@@ -177,8 +178,7 @@ export function tier(f, t, out) {
   B.strip(row(T.d0 - 0.25, T.h0 + 0.12), row(T.d0, T.h0 + 0.12), null, true);
   B.strip(row(T.d0 - 0.25, T.h0 - T.drop), row(T.d0 - 0.25, T.h0 + 0.12), null, true);
   B.strip(row(dEnd, hEnd), row(dEnd, hEnd + T.wall));
-  B.strip(row(dEnd + 0.4, T.h0 - T.drop - 0.5), row(dEnd + 0.4, hEnd + T.wall), null, true);
-  B.strip(row(dEnd, hEnd + T.wall), row(dEnd + 0.4, hEnd + T.wall));
+  if (!T.edge) { B.strip(row(dEnd + 0.4, T.h0 - T.drop - 0.5), row(dEnd + 0.4, hEnd + T.wall), null, true); B.strip(row(dEnd, hEnd + T.wall), row(dEnd + 0.4, hEnd + T.wall)); }
   B.strip(row(T.d0 - 0.25, T.h0 - T.drop), row(dEnd + 0.4, T.h0 - T.drop - 0.5), null, true);
   // glass parapet on top of the front wall
   out.glass.strip(row(T.d0 - 0.12, T.h0 + 0.12), row(T.d0 - 0.12, T.h0 + 1.0));
@@ -192,8 +192,8 @@ export function tier(f, t, out) {
   // roof canopy with a light strip along its lip
   if (T.roof) {
     const y = hEnd + T.wall, y2 = y + T.roof.rise, inner = dEnd - T.roof.depth;
-    out.roof.strip(row(dEnd + 0.4, y + 0.6), row(inner, y2), null, true);
-    out.roof.strip(row(dEnd + 0.4, y + 1.4), row(inner, y2 + 0.5));
+    out.roof.strip(row(rim, y + 0.6), row(inner, y2), null, true);
+    out.roof.strip(row(rim, y + 1.4), row(inner, y2 + 0.5));
     out.roof.strip(row(inner, y2), row(inner, y2 + 0.5), null, true);
     out.lamps.strip(row(inner + 0.3, y2 - 0.02), row(inner + 1.1, y2 + 0.06 - 0.02));
     for (let k = 0; k < ids.length; k += 16) {
