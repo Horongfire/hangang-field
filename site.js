@@ -226,8 +226,8 @@ photoPage({
   kit: {
     build,
     sky: '#5c4058', fog: 0.0011, hemiSky: '#d8b4c4',
-    accent: '#f2b45a', seatColor: '#2652ad', takenColor: '#2a2d33', concrete: '#8e9298', roofColor: '#3a4049',
-    keyPos: new V3(-70, 170, -90), key: 2.8, hemi: 0.7, env: 0.38,
+    accent: '#f2b45a', seatColor: '#2652ad', takenColor: '#2a2d33', concrete: '#8b847d', roofColor: '#3a4049',
+    keyPos: new V3(-70, 170, -90), key: 3.1, keyColor: '#ffeeda', hemi: 0.34, env: 0.24,
     radius: 165, maxDistance: 520, near: 80, far: 300,
     focus: new V3(0, 0.6, 21), freeWord: 'Coloured', code: 'HF',
   },

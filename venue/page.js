@@ -23,7 +23,7 @@ export function photoPage(cfg) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, coarse = matchMedia('(pointer: coarse)').matches;
   const HEX = Object.fromEntries(cfg.tiers.map(([k, , c]) => [k, c])), COLOR = Object.fromEntries(cfg.tiers.map(([k, , c]) => [k, new THREE.Color(c)]));
   const { place, part, view } = cfg.words, OVER = cfg.photos[0], far0 = OVER.pos.distanceTo(OVER.target), T25 = Math.tan((OVER.fov * Math.PI) / 360);
-  let shot = null, ring = null, demo = null, waiting = null, hot = null;
+  let shot = null, ring = null, demo = null, folk = null, waiting = null, hot = null;
   try { shot = shotLayer($('shot'), { still }); } catch (e) { console.warn(e); }
 
   demo = window.venueDemo = venue({
@@ -37,10 +37,10 @@ export function photoPage(cfg) {
     overLens: (aspect) => (aspect > 1.5 ? (2 * Math.atan((T25 * 1.5) / aspect) * 180) / Math.PI : aspect < 1 ? 54 : OVER.fov),
     around: { min: far0 * 0.52, max: far0 * 1.12, high: 0.35, low: 0.93, pan: false, turn: 0.42 },
     onHover: (sec) => { hot = sec; },
-    onMode: (m) => onMode(m),
+    onMode: (m) => { folk?.fill(m.section); onMode(m); },
   });
   const { sections, seats } = demo;
-  people({ seats, scene: demo.scene, still, ...cfg.crowd });
+  folk = people({ seats, scene: demo.scene, still, ...cfg.crowd });
 
   const noRing = () => { ring = null; $('poster')?.remove(); };
   // a graphics card that cannot run the photo layer falls back to the live model
