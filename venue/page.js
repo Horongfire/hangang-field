@@ -40,7 +40,7 @@ export function photoPage(cfg) {
     onMode: (m) => { folk?.fill(m.section); onMode(m); },
   });
   const { sections, seats } = demo;
-  folk = people({ seats, scene: demo.scene, still, ...cfg.crowd });
+  folk = people({ seats, scene: demo.scene, still, ...cfg.crowd }); folk.warm(demo.renderer, demo.camera);
 
   const noRing = () => { ring = null; $('poster')?.remove(); };
   // a graphics card that cannot run the photo layer falls back to the live model
