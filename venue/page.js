@@ -71,17 +71,17 @@ export function photoPage(cfg) {
   /* the seat photo: drag to look around it */
   const layer = $('shot'), marks = $('marks'), mg = marks.getContext('2d');
   let drag = null, sweep = 0, up = null, push = 0;
-  layer.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; layer.setPointerCapture(e.pointerId); });
+  layer.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; shot.hold(true); layer.setPointerCapture(e.pointerId); });
   layer.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const w = shot.view(); shot.st.cx -= ((e.clientX - drag.x) / innerWidth) * w.du; shot.st.cy -= ((e.clientY - drag.y) / innerHeight) * w.dv; drag.x = e.clientX; drag.y = e.clientY;
+    shot.turn(e.clientX - drag.x, e.clientY - drag.y, true); drag.x = e.clientX; drag.y = e.clientY; drag.t = performance.now();
   });
-  for (const k of ['pointerup', 'pointercancel']) layer.addEventListener(k, () => { drag = null; });
+  for (const k of ['pointerup', 'pointercancel']) layer.addEventListener(k, () => { if (drag && performance.now() - (drag.t ?? 0) < 80) shot.hold(false); else { shot.hold(true); shot.hold(false); } drag = null; });
   layer.addEventListener('wheel', (e) => {
     e.preventDefault();
     const base = 1.03, at = shot.toPhoto(e.clientX, e.clientY), z0 = shot.st.zoom, z = Math.min(Math.max(z0 * Math.exp(-e.deltaY * 0.0012), base), 2.2);
     if (e.deltaY > 0 && z0 <= base + 0.001) { push += e.deltaY; if (push > 360) { push = 0; up?.(1); } } else push = 0;
-    shot.st.zoom = z; shot.st.cx = at[0] + (shot.st.cx - at[0]) * (z0 / z); shot.st.cy = at[1] + (shot.st.cy - at[1]) * (z0 / z);
+    shot.st.zoom = z; if (shot.round) return; shot.st.cx = at[0] + (shot.st.cx - at[0]) * (z0 / z); shot.st.cy = at[1] + (shot.st.cy - at[1]) * (z0 / z);
   }, { passive: false });
   // the place turns slowly by itself until somebody takes hold of it
   demo.orbit.autoRotate = !still; demo.orbit.autoRotateSpeed = 0.35;
@@ -113,7 +113,7 @@ export function photoPage(cfg) {
     }
     const [name, V] = best, side = (a) => (a[0] < 0 ? -1 : 1) * (cfg.both && a[1] < 0 ? -1 : 1), mirror = side([p.x, p.z]) !== side([V.at[0], V.at[2]]);
     const f = cfg.kit.focus, near = Math.hypot(V.at[0] - f.x, V.at[1] - f.y, V.at[2] - f.z) / s.pos.distanceTo(f); // closer than the photo: a little larger
-    return { name, mirror, zoom: Math.min(Math.max(near, 1.03), 1.3), cx: mirror ? 1 - (V.cx ?? 0.5) : V.cx ?? 0.5, cy: V.cy ?? 0.5, depth: 1 };
+    return { name, mirror, zoom: Math.min(Math.max(near, 1.03), 1.3), cx: mirror ? 1 - (V.cx ?? 0.5) : V.cx ?? 0.5, cy: V.cy ?? 0.5, depth: 1, horizon: V.horizon };
   }
   demo.viewOf = viewOf;
   let look = 'photo', seatNow = null, began = false;
@@ -130,7 +130,7 @@ export function photoPage(cfg) {
       if (ring) setTimeout(() => { if (ring?.on && demo.mode === 'overview') ring.goal = 1; }, arriving && !still ? 620 : 0);
     } else if (mode === 'section') {
       seatNow = null; hot = null; if (ring) ring.goal = 0;
-      if (shot) { shot.leave({ fade: 420 }); const f = section.seats.map((i) => seats[i]).find((x) => x.free); if (f) shot.load(viewOf(f).name).catch(() => {}); }
+      if (shot) { shot.leave({ fade: 420 }); const f = section.seats.map((i) => seats[i]).find((x) => x.free); if (f) { const n = viewOf(f); shot.load(n.name).then(() => { if (n.horizon !== undefined) shot.load(`${n.name}-360`, true).catch(() => {}); }, () => {}); } }
       hint.textContent = coarse ? 'Tap a coloured seat to sit in it.' : 'Click a coloured seat to sit in it. Drag to turn, scroll out to go back up.';
     } else if (mode === 'seat' && shot) {
       if (seat !== seatNow) look = 'photo'; seatNow = seat;
@@ -140,7 +140,7 @@ export function photoPage(cfg) {
         flip.textContent = look === 'photo' ? 'Look around in 3D' : 'Back to the photo';
       };
       const flip = button('', () => { look = look === 'photo' ? '3d' : 'photo'; dress(); if (look === 'photo') put(); else shot.leave({ fade: 450 }); });
-      const put = (after) => { const { name, ...o } = viewOf(seat); return shot.show(name, { ...o, from: 1.07, fade: 650, settle: 1800, after }); };
+      const put = (after) => { const { name, ...o } = viewOf(seat); return shot.show(name, { ...o, from: 1.07, fade: 650, settle: 1800, after, onRound: () => { flip.hidden = true; hint.textContent = `${view} Drag to look all the way round${coarse ? '.' : ', scroll to zoom.'}`; } }); };
       actions.prepend(flip); dress(); if (look === 'photo') put(settled);
     } else shot?.leave({ fade: 420 });
   }
@@ -157,5 +157,5 @@ export function photoPage(cfg) {
     layer.dataset.on = shot && shot.st.a > 0.6 && demo.mode === 'seat' && look === 'photo' ? 'yes' : 'no';
     drawMarks(now);
   })(last);
-  return demo;
+  demo.shot = shot; return demo;
 }

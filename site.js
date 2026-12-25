@@ -216,8 +216,8 @@ function build(ctx) {
 
 // the photographs from the seats: where each was taken
 const VIEWS = {
-  lowhome: { deck: 'l', at: [3.2, 7, -28.3], cy: 0.56 }, lowbase: { deck: 'l', at: [35.2, 4.2, 2], cx: 0.52, cy: 0.52 }, lowline: { deck: 'l', at: [77.8, 5.1, 42.3], cx: 0.5, cy: 0.55 },
-  uphome: { deck: 'u', at: [6.1, 24.6, -51.7], cy: 0.52 }, upbase: { deck: 'u', at: [67.1, 25.8, -9.2], cx: 0.56, cy: 0.52 }, bleach: { deck: 'o', at: [50.2, 11.1, 119.7], cy: 0.55 },
+  lowhome: { deck: 'l', at: [3.2, 7, -28.3], horizon: 0.41, cy: 0.56 }, lowbase: { deck: 'l', at: [35.2, 4.2, 2], horizon: 0.43, cx: 0.52, cy: 0.52 }, lowline: { deck: 'l', at: [77.8, 5.1, 42.3], horizon: 0.49, cx: 0.5, cy: 0.55 },
+  uphome: { deck: 'u', at: [6.1, 24.6, -51.7], horizon: 0.27, cy: 0.52 }, upbase: { deck: 'u', at: [67.1, 25.8, -9.2], horizon: 0.29, cx: 0.56, cy: 0.52 }, bleach: { deck: 'o', at: [50.2, 11.1, 119.7], horizon: 0.42, cy: 0.55 },
 };
 
 await Promise.all(['800 92px Archivo', '600 56px "IBM Plex Mono"', '700 64px Archivo'].map((f) => document.fonts.load(f))).catch(() => {});
