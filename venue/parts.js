@@ -93,7 +93,7 @@ function indexRange(f, i0, i1) { // inclusive range along the curve, wrapping on
 function lengths(points) { const s = [0]; for (let i = 1; i < points.length; i++) s.push(s[i - 1] + points[i].distanceTo(points[i - 1])); return s; }
 
 /* ---------- the seat: a moulded shell on two steel standards ---------- */
-export function seatGeometry(kind = 'stadium') {
+export function seatGeometry(kind = 'stadium', light = false) { // light: the same seat with far fewer corners, for weak cards
   if (kind === 'folding') {
     const pan = new THREE.BoxGeometry(0.44, 0.035, 0.4).translate(0, 0.45, 0.02);
     const back = new THREE.BoxGeometry(0.44, 0.24, 0.03).rotateX(-0.12).translate(0, 0.78, -0.2);
@@ -130,15 +130,15 @@ export function seatGeometry(kind = 'stadium') {
     return { shell, frame: base, simple: mergeGeometries([new THREE.BoxGeometry(0.88, 0.62, 0.8).translate(0, 0.31, 0), new THREE.BoxGeometry(0.6, 0.6, 0.18).translate(0, 0.9, -0.3)]) };
   }
   // moulded shell: a sculpted pan tipped back and a curved back with a lumbar roll
-  const pan = new RoundedBoxGeometry(0.44, 0.06, 0.4, 3, 0.028);
+  const n = light ? 1 : 3, pan = new RoundedBoxGeometry(0.44, 0.06, 0.4, n, 0.028);
   bend(pan, 0.035, 0); pan.rotateX(0.1).translate(0, 0.43, 0.03);
-  const back = new RoundedBoxGeometry(0.44, 0.48, 0.045, 3, 0.02);
+  const back = new RoundedBoxGeometry(0.44, 0.48, 0.045, n, 0.02);
   bend(back, 0.06, 0.025); back.rotateX(-0.2).translate(0, 0.74, -0.18);
   const shell = mergeGeometries([pan, back]);
   const standard = (x) => [
     new THREE.BoxGeometry(0.035, 0.4, 0.05).translate(x, 0.2, -0.08),            // upright
     new THREE.BoxGeometry(0.035, 0.03, 0.3).translate(x, 0.015, -0.02),          // foot plate
-    new RoundedBoxGeometry(0.05, 0.035, 0.34, 2, 0.015).translate(x, 0.6, -0.04), // arm rest
+    (light ? new THREE.BoxGeometry(0.05, 0.035, 0.34) : new RoundedBoxGeometry(0.05, 0.035, 0.34, 2, 0.015)).translate(x, 0.6, -0.04), // arm rest
     new THREE.BoxGeometry(0.03, 0.2, 0.03).translate(x, 0.5, -0.16),             // arm post
   ];
   const frameG = mergeGeometries([...standard(-0.245), ...standard(0.245), new THREE.BoxGeometry(0.49, 0.03, 0.03).translate(0, 0.38, -0.12)].map((g) => (g.index ? g.toNonIndexed() : g)));
