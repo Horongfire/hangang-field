@@ -31,7 +31,7 @@ export function photoPage(cfg) {
     ...cfg.kit,
     overview: { pos: OVER.pos, target: OVER.target },
     freeTint: (s) => COLOR[cfg.tierOf(s.section)],
-    covered: () => !!shot?.covers || (ring?.a ?? 0) > 0.995,
+    covered: () => !!shot?.covers || (ring?.a ?? 0) > 0.995 || (!!ring && !!$('poster')), // and while the first picture stands in front: drawing the model there only froze slow laptops
     over: ({ camera, now }) => ring?.render(camera, now),
     // the photo is 3:2: a wider window crops its top and bottom, as a cover picture does
     overLens: (aspect) => (aspect > 1.5 ? (2 * Math.atan((T25 * 1.5) / aspect) * 180) / Math.PI : aspect < 1 ? 54 : OVER.fov),
